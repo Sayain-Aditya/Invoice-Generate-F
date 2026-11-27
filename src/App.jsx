@@ -27,7 +27,7 @@ const Sidebar = () => {
   };
 
   return (
-    <aside className={`print:hidden flex flex-col bg-blue-900 text-white shrink-0 transition-all duration-200 min-h-screen ${
+    <aside className={`print:hidden flex flex-col bg-blue-900 text-white shrink-0 transition-all duration-200 h-screen sticky top-0 ${
       collapsed ? 'w-14' : 'w-52'
     }`}>
       <div className={`flex items-center px-3 py-4 border-b border-blue-800 ${
@@ -58,7 +58,7 @@ const Sidebar = () => {
 
 const App = () => (
   <BrowserRouter>
-    <div className="min-h-screen bg-gray-100 flex">
+    <div className="h-screen bg-gray-100 flex overflow-hidden">
       <Sidebar />
       <main className="flex-1 overflow-y-auto">
         <Routes>
