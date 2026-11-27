@@ -1,6 +1,47 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, Receipt, IndianRupee, Hash } from 'lucide-react';
+import { FileText, Receipt, IndianRupee, Hash, ChevronLeft, ChevronRight } from 'lucide-react';
+
+const PAGE_SIZE = 10;
+
+const Pagination = ({ page, total, onChange }) => {
+  const pages = Math.ceil(total / PAGE_SIZE);
+  if (pages <= 1) return null;
+  return (
+    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">
+      <span className="text-xs text-gray-500">
+        Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
+      </span>
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => onChange(page - 1)}
+          disabled={page === 1}
+          className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          <ChevronLeft size={16} />
+        </button>
+        {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
+          <button
+            key={p}
+            onClick={() => onChange(p)}
+            className={`w-7 h-7 rounded-lg text-xs font-semibold transition-colors ${
+              p === page ? 'bg-blue-900 text-white' : 'text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            {p}
+          </button>
+        ))}
+        <button
+          onClick={() => onChange(page + 1)}
+          disabled={page === pages}
+          className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          <ChevronRight size={16} />
+        </button>
+      </div>
+    </div>
+  );
+};
 import { getInvoices, deleteInvoice, saveInvoice } from '../api/invoiceApi';
 import { getProformas, deleteProforma, getProforma } from '../api/proformaInvoiceApi';
 import { ProformaPreviewContent } from '../components/proforma/InvoiceSplitView';
@@ -61,9 +102,13 @@ const Dashboard = () => {
   const [viewId, setViewId] = useState(null);
   const [alertModal, setAlertModal] = useState(null);
   const [confirmModal, setConfirmModal] = useState(null);
+  const [proPage, setProPage] = useState(1);
+  const [invPage, setInvPage] = useState(1);
 
   const showAlert = (message, type = 'error') => setAlertModal({ message, type });
   const showConfirm = (message, onConfirm) => setConfirmModal({ message, onConfirm });
+
+  const handleTabChange = (t) => { setTab(t); setProPage(1); setInvPage(1); };
 
   useEffect(() => { refresh(); }, []);
 
@@ -191,7 +236,7 @@ const Dashboard = () => {
         {['proforma', 'invoice'].map((t) => (
           <button
             key={t}
-            onClick={() => setTab(t)}
+            onClick={() => handleTabChange(t)}
             className={`px-4 py-2 text-sm font-semibold capitalize rounded-t-lg transition-colors ${
               tab === t ? 'bg-white border border-b-white border-gray-200 text-blue-900 -mb-px' : 'text-gray-500 hover:text-gray-700'
             }`}
@@ -224,7 +269,7 @@ const Dashboard = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {proformas.map((p) => (
+                {proformas.slice((proPage - 1) * PAGE_SIZE, proPage * PAGE_SIZE).map((p) => (
                   <tr key={p._id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-3 font-medium text-gray-800">{p.refNo || '—'}</td>
                     <td className="px-4 py-3 text-gray-700">{p.to?.name || '—'}</td>
@@ -243,6 +288,7 @@ const Dashboard = () => {
                 ))}
               </tbody>
             </table>
+            <Pagination page={proPage} total={proformas.length} onChange={setProPage} />
           </div>
         )
       ) : (
@@ -266,7 +312,7 @@ const Dashboard = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {invoices.map((inv) => (
+                {invoices.slice((invPage - 1) * PAGE_SIZE, invPage * PAGE_SIZE).map((inv) => (
                   <tr key={inv._id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-3 font-medium text-gray-800">#{inv.invoiceNumber}</td>
                     <td className="px-4 py-3 text-gray-700">{inv.customerName}</td>
@@ -287,6 +333,7 @@ const Dashboard = () => {
                 ))}
               </tbody>
             </table>
+            <Pagination page={invPage} total={invoices.length} onChange={setInvPage} />
           </div>
         )
       )}
