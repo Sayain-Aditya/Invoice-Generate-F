@@ -1,8 +1,10 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { FileText, Receipt, IndianRupee, Hash } from 'lucide-react';
 import { getInvoices, deleteInvoice, saveInvoice } from '../api/invoiceApi';
 import { getProformas, deleteProforma, getProforma } from '../api/proformaInvoiceApi';
 import { ProformaPreviewContent } from '../components/proforma/InvoiceSplitView';
+import { AlertModal, ConfirmModal } from '../components/shared/Modal';
 
 const statusColor = (s) => ({
   draft: 'bg-yellow-100 text-yellow-800',
@@ -57,6 +59,11 @@ const Dashboard = () => {
   const [proformas, setProformas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewId, setViewId] = useState(null);
+  const [alertModal, setAlertModal] = useState(null);
+  const [confirmModal, setConfirmModal] = useState(null);
+
+  const showAlert = (message, type = 'error') => setAlertModal({ message, type });
+  const showConfirm = (message, onConfirm) => setConfirmModal({ message, onConfirm });
 
   useEffect(() => { refresh(); }, []);
 
@@ -66,20 +73,24 @@ const Dashboard = () => {
       const [inv, pro] = await Promise.all([getInvoices(), getProformas()]);
       setInvoices(inv);
       setProformas(pro);
-    } catch (e) { alert(e.message); }
+    } catch (e) { showAlert(e.message); }
     finally { setLoading(false); }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this invoice?')) return;
-    await deleteInvoice(id);
-    refresh();
+  const handleDelete = (id) => {
+    showConfirm('Are you sure you want to delete this invoice? This cannot be undone.', async () => {
+      setConfirmModal(null);
+      await deleteInvoice(id);
+      refresh();
+    });
   };
 
-  const handleDeleteProforma = async (id) => {
-    if (!window.confirm('Delete this proforma?')) return;
-    await deleteProforma(id);
-    refresh();
+  const handleDeleteProforma = (id) => {
+    showConfirm('Are you sure you want to delete this proforma? This cannot be undone.', async () => {
+      setConfirmModal(null);
+      await deleteProforma(id);
+      refresh();
+    });
   };
 
   const handleDuplicate = async (invoice) => {
@@ -92,6 +103,8 @@ const Dashboard = () => {
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
       {viewId && <ProformaViewModal id={viewId} onClose={() => setViewId(null)} />}
+      {alertModal && <AlertModal type={alertModal.type} title="Error" message={alertModal.message} onClose={() => setAlertModal(null)} />}
+      {confirmModal && <ConfirmModal type="warning" title="Confirm Delete" message={confirmModal.message} onConfirm={confirmModal.onConfirm} onCancel={() => setConfirmModal(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Invoices</h1>
         <div className="flex flex-wrap gap-2">
@@ -103,6 +116,75 @@ const Dashboard = () => {
           </Link>
         </div>
       </div>
+
+      {/* Value Cards */}
+      {!loading && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          {tab === 'proforma' ? (
+            <>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex items-center gap-3">
+                <div className="bg-blue-50 p-2 rounded-lg"><FileText size={18} className="text-blue-700" /></div>
+                <div>
+                  <p className="text-xs text-gray-500 font-medium">Total Proformas</p>
+                  <p className="text-xl font-bold text-gray-800">{proformas.length}</p>
+                </div>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex items-center gap-3">
+                <div className="bg-green-50 p-2 rounded-lg"><IndianRupee size={18} className="text-green-700" /></div>
+                <div>
+                  <p className="text-xs text-gray-500 font-medium">Total Value</p>
+                  <p className="text-xl font-bold text-gray-800">₹{inr2(proformas.reduce((s, p) => s + (Number(p.totals?.rounded) || 0), 0))}</p>
+                </div>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex items-center gap-3">
+                <div className="bg-purple-50 p-2 rounded-lg"><IndianRupee size={18} className="text-purple-700" /></div>
+                <div>
+                  <p className="text-xs text-gray-500 font-medium">Avg. Value</p>
+                  <p className="text-xl font-bold text-gray-800">₹{inr2(proformas.length ? proformas.reduce((s, p) => s + (Number(p.totals?.rounded) || 0), 0) / proformas.length : 0)}</p>
+                </div>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex items-center gap-3">
+                <div className="bg-orange-50 p-2 rounded-lg"><IndianRupee size={18} className="text-orange-700" /></div>
+                <div>
+                  <p className="text-xs text-gray-500 font-medium">Highest Value</p>
+                  <p className="text-xl font-bold text-gray-800">₹{inr2(proformas.length ? Math.max(...proformas.map(p => Number(p.totals?.rounded) || 0)) : 0)}</p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex items-center gap-3">
+                <div className="bg-blue-50 p-2 rounded-lg"><Receipt size={18} className="text-blue-700" /></div>
+                <div>
+                  <p className="text-xs text-gray-500 font-medium">Total Invoices</p>
+                  <p className="text-xl font-bold text-gray-800">{invoices.length}</p>
+                </div>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex items-center gap-3">
+                <div className="bg-green-50 p-2 rounded-lg"><IndianRupee size={18} className="text-green-700" /></div>
+                <div>
+                  <p className="text-xs text-gray-500 font-medium">Paid</p>
+                  <p className="text-xl font-bold text-gray-800">{invoices.filter(i => i.status === 'paid').length}</p>
+                </div>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex items-center gap-3">
+                <div className="bg-yellow-50 p-2 rounded-lg"><Hash size={18} className="text-yellow-700" /></div>
+                <div>
+                  <p className="text-xs text-gray-500 font-medium">Draft</p>
+                  <p className="text-xl font-bold text-gray-800">{invoices.filter(i => i.status === 'draft').length}</p>
+                </div>
+              </div>
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex items-center gap-3">
+                <div className="bg-blue-50 p-2 rounded-lg"><Receipt size={18} className="text-blue-700" /></div>
+                <div>
+                  <p className="text-xs text-gray-500 font-medium">Sent</p>
+                  <p className="text-xl font-bold text-gray-800">{invoices.filter(i => i.status === 'sent').length}</p>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 mb-4 border-b border-gray-200">

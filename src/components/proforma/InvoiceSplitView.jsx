@@ -6,6 +6,7 @@ import CompanyStamp from "../shared/CompanyStamp";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import { saveProforma, getProforma, updateProforma } from "../../api/proformaInvoiceApi";
+import { AlertModal } from "../shared/Modal";
 
 // ---------- helpers ----------
 const inr2 = (n) => (isNaN(n) ? 0 : n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -264,6 +265,8 @@ export default function InvoiceSplitView() {
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
+  const [alertModal, setAlertModal] = useState(null);
+  const showAlert = (msg, type = 'error') => setAlertModal({ msg, type });
   const [logo, setLogo] = useState(null);
   const [logoUploading, setLogoUploading] = useState(false);
   const [mobileTab, setMobileTab] = useState("form");
@@ -300,7 +303,7 @@ export default function InvoiceSplitView() {
       if (!res.ok) throw new Error(data.message);
       setLogo(data.url);
     } catch (err) {
-      setSaveMsg('Logo upload failed: ' + err.message);
+      showAlert('Logo upload failed: ' + err.message);
     } finally {
       setLogoUploading(false);
     }
@@ -451,7 +454,7 @@ export default function InvoiceSplitView() {
         setSaveMsg("PDF downloaded");
       }
     } catch (error) {
-      setSaveMsg(`Share failed: ${error.message}`);
+      showAlert('Share failed: ' + error.message);
     } finally {
       setSharing(false);
       setTimeout(() => setSaveMsg(""), 4000);
@@ -463,6 +466,7 @@ export default function InvoiceSplitView() {
 
   return (
     <div className="flex flex-col md:flex-row h-screen bg-gray-100 font-sans print:block print:h-auto print:bg-white">
+      {alertModal && <AlertModal type={alertModal.type} title="Error" message={alertModal.msg} onClose={() => setAlertModal(null)} />}
 
       {/* MOBILE TAB BAR */}
       <div className="md:hidden flex border-b border-gray-300 bg-white print:hidden shrink-0">

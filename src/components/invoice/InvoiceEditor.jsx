@@ -4,6 +4,7 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import FormField from '../shared/FormField';
 import Toolbar from '../shared/Toolbar';
+import { AlertModal } from '../shared/Modal';
 import { getNextInvoiceNumber, saveInvoice, updateInvoice, getInvoice } from '../../api/invoiceApi';
 import { calculateTotals } from '../../utils/calculations';
 import kubotaLogo from '../../assets/Logo Escorts Kubota.png';
@@ -33,6 +34,8 @@ const InvoiceEditor = ({ invoiceId }) => {
   const [invoice, setInvoice] = useState(defaultInvoice);
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [alertModal, setAlertModal] = useState(null);
+  const showAlert = (msg, type = 'error') => setAlertModal({ msg, type });
   const printAreaRef = useRef(null);
   const navigate = useNavigate();
 
@@ -74,7 +77,7 @@ const InvoiceEditor = ({ invoiceId }) => {
         setInvoice((p) => ({ ...p, invoiceNumber: saved.invoiceNumber }));
       }
       navigate('/');
-    } catch (e) { alert(e.message); }
+    } catch (e) { showAlert(e.message); }
     finally { setSaving(false); }
   };
 
@@ -142,7 +145,7 @@ const InvoiceEditor = ({ invoiceId }) => {
         );
       }
     } catch (e) {
-      alert(e.message);
+      showAlert(e.message);
     } finally {
       setSharing(false);
     }
@@ -150,6 +153,7 @@ const InvoiceEditor = ({ invoiceId }) => {
 
   return (
     <div>
+      {alertModal && <AlertModal type={alertModal.type} title="Error" message={alertModal.msg} onClose={() => setAlertModal(null)} />}
       <Toolbar onSave={handleSave} onPrint={() => window.print()} onSharePdf={handleSharePdf} saving={saving} sharing={sharing} />
       <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6">
 
