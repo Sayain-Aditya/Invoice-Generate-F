@@ -50,7 +50,7 @@ const Sidebar = () => {
       <nav className="flex flex-col gap-1 p-2 flex-1">
         {navLink('/', LayoutDashboard, 'Dashboard')}
         {navLink('/new', FilePlus, 'New Invoice')}
-        {navLink('/proforma', FileText, 'New Proforma')}
+        {navLink('/proforma', FileText, 'New Quotation')}
       </nav>
     </aside>
   );

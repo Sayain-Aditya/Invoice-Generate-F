@@ -12,9 +12,11 @@ const request = async (path, options = {}) => {
   return response.json();
 };
 
-export const getInvoices = () => request('/api/invoices');
+export const getInvoices = (trash = false) => request(`/api/invoices${trash ? '?trash=true' : ''}`);
 export const getInvoice = (id) => request(`/api/invoices/${id}`);
 export const saveInvoice = (invoice) => request('/api/invoices', { method: 'POST', body: JSON.stringify(invoice) });
 export const updateInvoice = (id, invoice) => request(`/api/invoices/${id}`, { method: 'PUT', body: JSON.stringify(invoice) });
 export const deleteInvoice = (id) => request(`/api/invoices/${id}`, { method: 'DELETE' });
+export const restoreInvoice = (id) => request(`/api/invoices/${id}/restore`, { method: 'PATCH' });
+export const permanentDeleteInvoice = (id) => request(`/api/invoices/${id}/permanent`, { method: 'DELETE' });
 export const getNextInvoiceNumber = () => request('/api/invoices/next');

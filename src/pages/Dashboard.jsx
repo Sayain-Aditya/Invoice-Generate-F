@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, Receipt, IndianRupee, Hash, ChevronLeft, ChevronRight } from 'lucide-react';
+import { FileText, Receipt, IndianRupee, Hash, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 
 const PAGE_SIZE = 10;
 
@@ -42,8 +42,8 @@ const Pagination = ({ page, total, onChange }) => {
     </div>
   );
 };
-import { getInvoices, deleteInvoice, saveInvoice } from '../api/invoiceApi';
-import { getProformas, deleteProforma, getProforma } from '../api/proformaInvoiceApi';
+import { getInvoices, deleteInvoice, saveInvoice, restoreInvoice, permanentDeleteInvoice } from '../api/invoiceApi';
+import { getProformas, deleteProforma, getProforma, restoreProforma, permanentDeleteProforma } from '../api/proformaInvoiceApi';
 import { ProformaPreviewContent } from '../components/proforma/InvoiceSplitView';
 import { AlertModal, ConfirmModal } from '../components/shared/Modal';
 
@@ -78,7 +78,7 @@ const ProformaViewModal = ({ id, onClose }) => {
       <div className="fixed inset-0" onClick={onClose} />
       <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[95vh] overflow-y-auto z-10">
         <div className="flex justify-between items-center px-5 py-3 border-b border-gray-200 sticky top-0 bg-white z-10">
-          <span className="font-bold text-gray-800">Preview — {raw.refNo || 'Proforma'}</span>
+          <span className="font-bold text-gray-800">Preview — {raw.refNo || 'Quotation'}</span>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">&times;</button>
         </div>
         <div className="p-4">
@@ -100,6 +100,7 @@ const Dashboard = () => {
   const [proformas, setProformas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewId, setViewId] = useState(null);
+  const [trash, setTrash] = useState(false);
   const [alertModal, setAlertModal] = useState(null);
   const [confirmModal, setConfirmModal] = useState(null);
   const [proPage, setProPage] = useState(1);
@@ -109,13 +110,14 @@ const Dashboard = () => {
   const showConfirm = (message, onConfirm) => setConfirmModal({ message, onConfirm });
 
   const handleTabChange = (t) => { setTab(t); setProPage(1); setInvPage(1); };
+  const handleTrashToggle = () => { setTrash(v => !v); setProPage(1); setInvPage(1); };
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { refresh(); }, [trash]);
 
   const refresh = async () => {
     setLoading(true);
     try {
-      const [inv, pro] = await Promise.all([getInvoices(), getProformas()]);
+      const [inv, pro] = await Promise.all([getInvoices(trash), getProformas(trash)]);
       setInvoices(inv);
       setProformas(pro);
     } catch (e) { showAlert(e.message); }
@@ -123,7 +125,7 @@ const Dashboard = () => {
   };
 
   const handleDelete = (id) => {
-    showConfirm('Are you sure you want to delete this invoice? This cannot be undone.', async () => {
+    showConfirm('Move this invoice to trash?', async () => {
       setConfirmModal(null);
       await deleteInvoice(id);
       refresh();
@@ -131,9 +133,28 @@ const Dashboard = () => {
   };
 
   const handleDeleteProforma = (id) => {
-    showConfirm('Are you sure you want to delete this proforma? This cannot be undone.', async () => {
+    showConfirm('Move this quotation to trash?', async () => {
       setConfirmModal(null);
       await deleteProforma(id);
+      refresh();
+    });
+  };
+
+  const handleRestore = (id) => async () => { await restoreInvoice(id); refresh(); };
+  const handleRestoreProforma = (id) => async () => { await restoreProforma(id); refresh(); };
+
+  const handlePermanentDelete = (id) => {
+    showConfirm('Permanently delete this invoice? This cannot be undone.', async () => {
+      setConfirmModal(null);
+      await permanentDeleteInvoice(id);
+      refresh();
+    });
+  };
+
+  const handlePermanentDeleteProforma = (id) => {
+    showConfirm('Permanently delete this quotation? This cannot be undone.', async () => {
+      setConfirmModal(null);
+      await permanentDeleteProforma(id);
       refresh();
     });
   };
@@ -151,14 +172,26 @@ const Dashboard = () => {
       {alertModal && <AlertModal type={alertModal.type} title="Error" message={alertModal.message} onClose={() => setAlertModal(null)} />}
       {confirmModal && <ConfirmModal type="warning" title="Confirm Delete" message={confirmModal.message} onConfirm={confirmModal.onConfirm} onCancel={() => setConfirmModal(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">Invoices</h1>
+        <h1 className="text-2xl font-bold text-gray-800">{trash ? 'Trash' : 'Invoices'}</h1>
         <div className="flex flex-wrap gap-2">
-          <Link to="/new" className="bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gray-600 transition-colors">
-            + New Invoice
-          </Link>
-          <Link to="/proforma" className="bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800 transition-colors">
-            + New Proforma
-          </Link>
+          <button
+            onClick={handleTrashToggle}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold border transition-colors ${
+              trash ? 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            <Trash2 size={15} />{trash ? 'Exit Trash' : 'Trash'}
+          </button>
+          {!trash && (
+            <>
+              <Link to="/new" className="bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gray-600 transition-colors">
+                + New Invoice
+              </Link>
+              <Link to="/proforma" className="bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800 transition-colors">
+                + New Quotation
+              </Link>
+            </>
+          )}
         </div>
       </div>
 
@@ -170,7 +203,7 @@ const Dashboard = () => {
               <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3 flex items-center gap-3">
                 <div className="bg-blue-50 p-2 rounded-lg"><FileText size={18} className="text-blue-700" /></div>
                 <div>
-                  <p className="text-xs text-gray-500 font-medium">Total Proformas</p>
+                  <p className="text-xs text-gray-500 font-medium">Total Quotations</p>
                   <p className="text-xl font-bold text-gray-800">{proformas.length}</p>
                 </div>
               </div>
@@ -241,7 +274,7 @@ const Dashboard = () => {
               tab === t ? 'bg-white border border-b-white border-gray-200 text-blue-900 -mb-px' : 'text-gray-500 hover:text-gray-700'
             }`}
           >
-            {t === 'proforma' ? 'Proforma Invoices' : 'Invoices'}
+            {t === 'proforma' ? 'Quotations' : 'Invoices'}
           </button>
         ))}
       </div>
@@ -251,9 +284,9 @@ const Dashboard = () => {
       ) : tab === 'proforma' ? (
         proformas.length === 0 ? (
           <div className="text-center py-20">
-            <p className="text-gray-400 text-sm mb-4">No proforma invoices yet.</p>
+            <p className="text-gray-400 text-sm mb-4">No quotations yet.</p>
             <Link to="/proforma" className="bg-blue-900 text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-800">
-              Create your first proforma
+              Create your first quotation
             </Link>
           </div>
         ) : (
@@ -279,9 +312,18 @@ const Dashboard = () => {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-3">
-                        <button onClick={() => setViewId(p._id)} className="text-green-700 hover:underline font-medium">View</button>
-                        <Link to={`/proforma/${p._id}`} className="text-blue-700 hover:underline font-medium">Edit</Link>
-                        <button onClick={() => handleDeleteProforma(p._id)} className="text-red-500 hover:text-red-700 font-medium">Delete</button>
+                        {trash ? (
+                          <>
+                            <button onClick={handleRestoreProforma(p._id)} className="text-green-700 hover:underline font-medium">Restore</button>
+                            <button onClick={() => handlePermanentDeleteProforma(p._id)} className="text-red-500 hover:text-red-700 font-medium">Delete Forever</button>
+                          </>
+                        ) : (
+                          <>
+                            <button onClick={() => setViewId(p._id)} className="text-green-700 hover:underline font-medium">View</button>
+                            <Link to={`/proforma/${p._id}`} className="text-blue-700 hover:underline font-medium">Edit</Link>
+                            <button onClick={() => handleDeleteProforma(p._id)} className="text-red-500 hover:text-red-700 font-medium">Delete</button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -324,9 +366,18 @@ const Dashboard = () => {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-3">
-                        <Link to={`/edit/${inv._id}`} className="text-blue-700 hover:underline font-medium">Edit</Link>
-                        <button onClick={() => handleDuplicate(inv)} className="text-gray-500 hover:text-gray-800 font-medium hidden sm:inline">Duplicate</button>
-                        <button onClick={() => handleDelete(inv._id)} className="text-red-500 hover:text-red-700 font-medium">Delete</button>
+                        {trash ? (
+                          <>
+                            <button onClick={handleRestore(inv._id)} className="text-green-700 hover:underline font-medium">Restore</button>
+                            <button onClick={() => handlePermanentDelete(inv._id)} className="text-red-500 hover:text-red-700 font-medium">Delete Forever</button>
+                          </>
+                        ) : (
+                          <>
+                            <Link to={`/edit/${inv._id}`} className="text-blue-700 hover:underline font-medium">Edit</Link>
+                            <button onClick={() => handleDuplicate(inv)} className="text-gray-500 hover:text-gray-800 font-medium hidden sm:inline">Duplicate</button>
+                            <button onClick={() => handleDelete(inv._id)} className="text-red-500 hover:text-red-700 font-medium">Delete</button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
