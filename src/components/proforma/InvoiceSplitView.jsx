@@ -89,7 +89,7 @@ const initialData = {
   freight: "Delivery at site",
   paymentTerms: "100% Payment should be made in advance against in the form of Financier DO (With mention of payment to MKS ALLIANCE LLP immediately against the submission of Invoice Copy) drawn in favor of MKS ALLIANCE LLP.\nBeneficiary Name: MKS ALLIANCE LLP.\nBankAccountNo:44106179887 IFSC Code: SBIN0017640 Bank Name: STATE BANK OF INDIA, RAMGARH GORAKHPUR PIN:273017",
   validity: "15days",
-  insuranceRto: "Insurance & Registration is customer responsibility.",
+  insuranceRto: "customer",
   warranty: "Standard Warranty (1 yrs./1000 HMR) Terms shall be applicable.",
   footerCompany: "MKS ALLIANCE LLP",
   footerAddress: "TARA MANDAL ROAD SIDDHARTH ENCLAVE SUB POST OFFICE RAMGARH GORAKHPUR (U.P.)273017",
@@ -238,7 +238,7 @@ export function ProformaPreviewContent({ data, calc, amountInWords, logo }) {
         <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Freight: Extra</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top'}}>{data.freight}</td></tr>
         <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Payment Terms:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', whiteSpace:'pre-wrap'}}>{highlightAccountNumber(data.paymentTerms)}</td></tr>
         <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Validity:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top'}}>{data.validity}</td></tr>
-        <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Insurance & Rto:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top'}}>{data.insuranceRto}</td></tr>
+        <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Insurance & Rto:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top'}}>{data.insuranceRto === "included" ? "Insurance & Registration is Include in above prices." : "Insurance & Registration is customer responsibility."}</td></tr>
         <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Warranty:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top'}}>{data.warranty}</td></tr>
       </tbody></table>
 
@@ -660,7 +660,7 @@ export default function InvoiceSplitView() {
             { label: "Freight", value: data.freight },
             { label: "Payment Terms", value: data.paymentTerms },
             { label: "Validity", value: data.validity },
-            { label: "Insurance & RTO", value: data.insuranceRto },
+
             { label: "Warranty", value: data.warranty },
           ].map(({ label, value }) => (
             <div key={label} className="mb-2">
@@ -670,6 +670,19 @@ export default function InvoiceSplitView() {
               </div>
             </div>
           ))}
+          <div className="mb-2">
+            <label className="block text-[11px] font-semibold text-gray-700 mb-1">Insurance & RTO</label>
+            <div className="flex flex-col gap-1.5">
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input type="radio" name="insuranceRto" checked={data.insuranceRto !== "included"} onChange={() => setData((d) => ({ ...d, insuranceRto: "customer" }))} className="mt-0.5 accent-blue-900" />
+                <span className="text-[12px] text-gray-700">Insurance & Registration is customer responsibility.</span>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input type="radio" name="insuranceRto" checked={data.insuranceRto === "included"} onChange={() => setData((d) => ({ ...d, insuranceRto: "included" }))} className="mt-0.5 accent-blue-900" />
+                <span className="text-[12px] text-gray-700">Insurance & Registration is Included in above prices.</span>
+              </label>
+            </div>
+          </div>
         </div>
 
         <div className="mb-4">
@@ -829,7 +842,7 @@ export default function InvoiceSplitView() {
             <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Freight: Extra</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', textAlign:'start'}}>{data.freight}</td></tr>
             <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Payment Terms:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', whiteSpace:'pre-wrap'}}>{highlightAccountNumber(data.paymentTerms)}</td></tr>
             <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Validity:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', textAlign:'start'}}>{data.validity}</td></tr>
-            <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Insurance & Rto:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', textAlign:'start'}}>{data.insuranceRto}</td></tr>
+            <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Insurance & Rto:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', textAlign:'start'}}>{data.insuranceRto === "included" ? "Insurance & Registration is Included in above prices." : "Insurance & Registration is customer responsibility."}</td></tr>
             <tr><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', fontWeight:'600'}}>Warranty:</td><td style={{border:'1px solid black', padding:'6px 8px', verticalAlign:'top', textAlign:'start'}}>{data.warranty}</td></tr>
           </tbody></table>
 
