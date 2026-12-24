@@ -76,6 +76,8 @@ const initialData = {
   shipTo: { name: "", address: "" },
   hpn: "",
   showRto: false,
+  rtoMode: "percent",
+  rtoPercent: 6,
   rto: "",
   items: [{ hsn: "", description: "", qty: 1, unitPrice: 0, finalPrice: "", discount: 0, priceSource: "unit" }],
   gstType: "split",
@@ -214,7 +216,7 @@ export function ProformaPreviewContent({ data, calc, amountInWords, logo }) {
         {data.showRto && (
           <tr>
             <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'center', fontWeight:'600'}} colSpan={2}>RTO</td>
-            <td style={{border:'1px solid black', padding:'4px 8px'}}>6%</td>
+            <td style={{border:'1px solid black', padding:'4px 8px'}}>{calc.rtoLabel}</td>
             <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right'}}>{inr2(calc.rto)}</td>
           </tr>
         )}
@@ -324,19 +326,29 @@ export default function InvoiceSplitView() {
 
   const calc = useMemo(() => {
     const totalGstPercent = data.gstType === "split" ? num(data.cgstPercent) + num(data.sgstPercent) : num(data.igstPercent);
-    const priceDivisor = (1 + totalGstPercent / 100) * (1 + num(data.tcsPercent) / 100);
+    const fixedRto = data.showRto && data.rtoMode === "fixed";
+    const percent = Math.max(0, num(data.rtoPercent));
+    const rtoRate = data.showRto && !fixedRto ? percent / 100 : 0;
+    const rtoLabel = fixedRto ? "Fixed" : percent + "%";
+    const fixedAmount = fixedRto ? Math.max(0, num(data.rto)) : 0;
+    // Split one invoice charge across priced units, ignoring blank rows.
+    const priced = (it) => num(it.qty) > 0 && num(it.priceSource === "final" ? it.finalPrice : it.unitPrice) > 0;
+    const pricedQty = data.items.reduce((sum, it) => sum + (priced(it) ? num(it.qty) : 0), 0);
+    const fixedPerUnit = pricedQty ? fixedAmount / pricedQty : 0;
+    const priceDivisor = (1 + totalGstPercent / 100) * (1 + num(data.tcsPercent) / 100) * (1 + rtoRate);
 
     const rows = data.items.map((it) => {
       const qty = num(it.qty);
       const discount = num(it.discount);
       const priceSource = it.priceSource || "unit";
+      const rtoShare = priced(it) ? fixedPerUnit : 0;
       const unitPrice = priceSource === "final"
-        ? num(it.finalPrice) / priceDivisor
+        ? Math.max(0, num(it.finalPrice) - rtoShare) / priceDivisor
         : num(it.unitPrice);
       const gstAmount = unitPrice * (totalGstPercent / 100);
       const tcsAmount = (unitPrice + gstAmount) * (num(data.tcsPercent) / 100);
-      const computedFinalPrice = unitPrice + gstAmount + tcsAmount;
-      return { ...it, unitPrice, totalPrice: qty * unitPrice - discount, gstAmount, tcsAmount, computedFinalPrice, totalGstPercent, priceDivisor };
+      const computedFinalPrice = unitPrice * priceDivisor + rtoShare;
+      return { ...it, unitPrice, totalPrice: qty * unitPrice - discount, gstAmount, tcsAmount, rtoShare, computedFinalPrice, totalGstPercent, priceDivisor };
     });
     const subtotal = rows.reduce((s, r) => s + r.totalPrice, 0);
     const cgst = data.gstType === "split" ? (subtotal * num(data.cgstPercent)) / 100 : 0;
@@ -346,11 +358,11 @@ export default function InvoiceSplitView() {
     const preTcsTotal = subtotal + gstTotal;
     const tcs = (preTcsTotal * num(data.tcsPercent)) / 100;
     const total = preTcsTotal + tcs;
-    const rto = data.showRto ? total * 0.06 : 0;
+    const rto = fixedRto ? fixedAmount : total * rtoRate;
     const grandTotal = total + rto;
     const rounded = data.roundedTotal !== "" ? num(data.roundedTotal) : Math.round(grandTotal / 100) * 100;
-    return { rows, subtotal, cgst, sgst, igst, gstTotal, tcs, rto, total: grandTotal, rounded, totalGstPercent, priceDivisor };
-  }, [data.items, data.gstType, data.cgstPercent, data.sgstPercent, data.igstPercent, data.tcsPercent, data.roundedTotal]);
+    return { rows, subtotal, cgst, sgst, igst, gstTotal, tcs, rto, rtoLabel, total: grandTotal, rounded, totalGstPercent, priceDivisor };
+  }, [data.items, data.gstType, data.cgstPercent, data.sgstPercent, data.igstPercent, data.tcsPercent, data.showRto, data.rtoMode, data.rtoPercent, data.rto, data.roundedTotal]);
 
   const amountInWords = "RUPEES - " + numberToWordsLakh(calc.rounded) + " ONLY.";
 
@@ -577,13 +589,39 @@ export default function InvoiceSplitView() {
           <Row label="TCS %"><Input type="number" value={data.tcsPercent} onChange={(e) => setData((d) => ({ ...d, tcsPercent: e.target.value }))} /></Row>
           <div className="mb-2 flex items-center gap-2">
             <input type="checkbox" id="showRto" checked={!!data.showRto} onChange={(e) => setData((d) => ({ ...d, showRto: e.target.checked }))} className="w-4 h-4 accent-blue-900 cursor-pointer" />
-            <label htmlFor="showRto" className="text-[11px] font-semibold text-gray-700 cursor-pointer">Show RTO (6% auto)</label>
+            <label htmlFor="showRto" className="text-[11px] font-semibold text-gray-700 cursor-pointer">Include RTO</label>
           </div>
+          {data.showRto && (
+            <div className="mb-2">
+              <div className="flex gap-3 text-xs mb-2">
+                {["percent", "fixed"].map((mode) => (
+                  <label key={mode} className="flex items-center gap-1 cursor-pointer">
+                    <input type="radio" name="rtoMode" checked={data.rtoMode === mode}
+                      onChange={() => setData((d) => ({ ...d, rtoMode: mode }))} />
+                    {mode === "percent" ? "Percentage" : "Fixed amount"}
+                  </label>
+                ))}
+              </div>
+              {data.rtoMode === "fixed" ? (
+                <Row label="RTO for whole invoice (₹)">
+                  <Input type="number" min="0" step="0.01" value={data.rto}
+                    onChange={(e) => setData((d) => ({ ...d, rto: e.target.value }))} />
+                </Row>
+              ) : (
+                <Row label="RTO rate (%)">
+                  <Input type="number" min="0" step="any" value={data.rtoPercent}
+                    onChange={(e) => setData((d) => ({ ...d, rtoPercent: e.target.value }))} />
+                </Row>
+              )}
+            </div>
+          )}
           <Row label={`Rounded Total (auto: ${inr2(calc.total)})`}>
             <Input type="text" inputMode="decimal" placeholder="leave blank to auto-round" value={data.roundedTotal} onChange={(e) => setData((d) => ({ ...d, roundedTotal: e.target.value }))} />
           </Row>
           <div className="text-[11px] text-gray-500 mt-1.5">
-            Divisor: {(calc.priceDivisor ?? 1).toFixed(4)}× &nbsp;|&nbsp; Final Price ÷ this = Base Price
+            {data.showRto && data.rtoMode === "fixed"
+              ? "Fixed RTO is split equally across priced units and included in Final Price."
+              : "Base Price = Final Price ÷ " + Number(calc.priceDivisor.toFixed(8))}
           </div>
         </div>
 
@@ -617,7 +655,7 @@ export default function InvoiceSplitView() {
                       className={priceSource === "final" ? "bg-gray-100 text-gray-500" : ""}
                     />
                   </Row>
-                  <Row label={`Final Price (incl. GST+TCS)${priceSource === "unit" ? " — auto" : " ✏"}`}>
+                  <Row label={`Final Price (incl. GST+TCS${data.showRto ? "+RTO" : ""})${priceSource === "unit" ? " — auto" : " ✏"}`}>
                     <Input
                       type="text" inputMode="decimal"
                       value={priceSource === "final" ? it.finalPrice : inr2(row.computedFinalPrice ?? 0)}
@@ -636,9 +674,13 @@ export default function InvoiceSplitView() {
                 </div>
                 <Row label="Discount"><Input type="text" inputMode="decimal" value={it.discount} onChange={(e) => updateItem(idx, "discount", e.target.value)} /></Row>
                 <div className="text-[10px] text-blue-700 mt-1 bg-blue-50 px-2 py-1 rounded">
-                  {priceSource === "final"
-                    ? `Base = ${inr2(num(it.finalPrice))} ÷ ${(row.priceDivisor ?? 1).toFixed(4)} = ${inr2(row.unitPrice ?? 0)}`
-                    : `Final = ${inr2(num(it.unitPrice))} × ${(row.priceDivisor ?? 1).toFixed(4)} = ${inr2(row.computedFinalPrice ?? 0)}`
+                  {priceSource === "final" && num(it.finalPrice) < row.rtoShare
+                    ? <span role="alert" className="text-red-700">Final Price must cover this unit’s RTO of ₹{inr2(row.rtoShare)}.</span>
+                    : row.rtoShare
+                    ? `Base ₹${inr2(row.unitPrice)} + GST and TCS + RTO ₹${inr2(row.rtoShare)} = ₹${inr2(row.computedFinalPrice)}`
+                    : priceSource === "final"
+                    ? `Base = ${inr2(num(it.finalPrice))} ÷ ${Number(row.priceDivisor.toFixed(8))} = ${inr2(row.unitPrice)}`
+                    : `Final = ${inr2(num(it.unitPrice))} × ${Number(row.priceDivisor.toFixed(8))} = ${inr2(row.computedFinalPrice)}`
                   }
                 </div>
               </div>
@@ -818,7 +860,7 @@ export default function InvoiceSplitView() {
             {data.showRto && (
             <tr>
               <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'center', fontWeight:'600'}} colSpan={2}>RTO</td>
-              <td style={{border:'1px solid black', padding:'4px 8px'}}>6%</td>
+              <td style={{border:'1px solid black', padding:'4px 8px'}}>{calc.rtoLabel}</td>
               <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right'}}>{inr2(calc.rto)}</td>
             </tr>
           )}
