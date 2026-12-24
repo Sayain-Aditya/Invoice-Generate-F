@@ -79,6 +79,8 @@ const initialData = {
   rtoMode: "percent",
   rtoPercent: 6,
   rto: "",
+  rtoFix: false,
+  rtoFixAmount: "",
   items: [{ hsn: "", description: "", qty: 1, unitPrice: 0, finalPrice: "", discount: 0, priceSource: "unit" }],
   gstType: "split",
   cgstPercent: 9,
@@ -220,6 +222,13 @@ export function ProformaPreviewContent({ data, calc, amountInWords, logo }) {
             <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right'}}>{inr2(calc.rto)}</td>
           </tr>
         )}
+        {data.rtoFix && (
+          <tr>
+            <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'center', fontWeight:'600'}} colSpan={2}>RTO Fix</td>
+            <td style={{border:'1px solid black', padding:'4px 8px'}}>Fixed</td>
+            <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right'}}>{inr2(calc.rtoFixAmt)}</td>
+          </tr>
+        )}
         <tr>
           <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right', fontWeight:'bold'}} colSpan={3}>Total</td>
           <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right', fontWeight:'bold'}}>{inr2(calc.total)}</td>
@@ -359,10 +368,11 @@ export default function InvoiceSplitView() {
     const tcs = (preTcsTotal * num(data.tcsPercent)) / 100;
     const total = preTcsTotal + tcs;
     const rto = fixedRto ? fixedAmount : total * rtoRate;
-    const grandTotal = total + rto;
+    const rtoFixAmt = data.rtoFix ? Math.max(0, num(data.rtoFixAmount)) : 0;
+    const grandTotal = total + rto + rtoFixAmt;
     const rounded = data.roundedTotal !== "" ? num(data.roundedTotal) : Math.round(grandTotal / 100) * 100;
-    return { rows, subtotal, cgst, sgst, igst, gstTotal, tcs, rto, rtoLabel, total: grandTotal, rounded, totalGstPercent, priceDivisor };
-  }, [data.items, data.gstType, data.cgstPercent, data.sgstPercent, data.igstPercent, data.tcsPercent, data.showRto, data.rtoMode, data.rtoPercent, data.rto, data.roundedTotal]);
+    return { rows, subtotal, cgst, sgst, igst, gstTotal, tcs, rto, rtoLabel, rtoFixAmt, total: grandTotal, rounded, totalGstPercent, priceDivisor };
+  }, [data.items, data.gstType, data.cgstPercent, data.sgstPercent, data.igstPercent, data.tcsPercent, data.showRto, data.rtoMode, data.rtoPercent, data.rto, data.rtoFix, data.rtoFixAmount, data.roundedTotal]);
 
   const amountInWords = "RUPEES - " + numberToWordsLakh(calc.rounded) + " ONLY.";
 
@@ -615,6 +625,17 @@ export default function InvoiceSplitView() {
               )}
             </div>
           )}
+          <div className="mb-2">
+            <div className="flex items-center gap-2 mb-1">
+              <input type="checkbox" id="rtoFix" checked={!!data.rtoFix} onChange={(e) => setData((d) => ({ ...d, rtoFix: e.target.checked }))} className="w-4 h-4 accent-blue-900 cursor-pointer" />
+              <label htmlFor="rtoFix" className="text-[11px] font-semibold text-gray-700 cursor-pointer">RTO Fix</label>
+            </div>
+            {data.rtoFix && (
+              <Row label="RTO Fix Amount (₹)">
+                <Input type="text" inputMode="decimal" placeholder="Enter RTO fix amount" value={data.rtoFixAmount} onChange={(e) => setData((d) => ({ ...d, rtoFixAmount: e.target.value }))} />
+              </Row>
+            )}
+          </div>
           <Row label={`Rounded Total (auto: ${inr2(calc.total)})`}>
             <Input type="text" inputMode="decimal" placeholder="leave blank to auto-round" value={data.roundedTotal} onChange={(e) => setData((d) => ({ ...d, roundedTotal: e.target.value }))} />
           </Row>
@@ -858,12 +879,19 @@ export default function InvoiceSplitView() {
               <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right'}}>{inr2(calc.tcs)}</td>
             </tr>
             {data.showRto && (
-            <tr>
-              <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'center', fontWeight:'600'}} colSpan={2}>RTO</td>
-              <td style={{border:'1px solid black', padding:'4px 8px'}}>{calc.rtoLabel}</td>
-              <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right'}}>{inr2(calc.rto)}</td>
-            </tr>
-          )}
+              <tr>
+                <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'center', fontWeight:'600'}} colSpan={2}>RTO</td>
+                <td style={{border:'1px solid black', padding:'4px 8px'}}>{calc.rtoLabel}</td>
+                <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right'}}>{inr2(calc.rto)}</td>
+              </tr>
+            )}
+            {data.rtoFix && (
+              <tr>
+                <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'center', fontWeight:'600'}} colSpan={2}>RTO Fix</td>
+                <td style={{border:'1px solid black', padding:'4px 8px'}}>Fixed</td>
+                <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right'}}>{inr2(calc.rtoFixAmt)}</td>
+              </tr>
+            )}
             <tr>
               <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right', fontWeight:'bold'}} colSpan={3}>Total</td>
               <td style={{border:'1px solid black', padding:'4px 8px', textAlign:'right', fontWeight:'bold'}}>{inr2(calc.total)}</td>
